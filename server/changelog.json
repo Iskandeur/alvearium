@@ -2,6 +2,15 @@
   "about": "What each version changes for the people who use the board, newest first. The page shows the current version's items once per browser (\"What's new\") and the whole list behind \"See all\". Write for users, 3 to 5 short items per version, no internal names.",
   "releases": [
     {
+      "version": "0.9.36",
+      "date": "2026-12-05",
+      "items": [
+        "When a turn is interrupted, the plugin now notes what Claude Code reports about it, in a log file on your machine only.",
+        "That log sits next to the local board, is capped at 1 MB with one older copy kept, and is never sent anywhere.",
+        "It needs Claude Code 2.1.335 or later; on older versions the rest of the plugin works as before."
+      ]
+    },
+    {
       "version": "0.9.35",
       "date": "2026-11-17",
       "items": [

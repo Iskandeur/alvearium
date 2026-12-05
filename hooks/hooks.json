@@ -106,6 +106,18 @@
         ]
       }
     ],
+    "Interrupt": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/interrupt.mjs\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
     "StopFailure": [
       {
         "matcher": "",

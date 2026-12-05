@@ -1,6 +1,6 @@
 # Privacy policy: Alvearium (formerly session-board)
 
-*Last updated: 10 October 2026*
+*Last updated: 5 December 2026*
 
 Alvearium is a Claude Code plugin plus an optional self-hosted server. It has no central
 service, no analytics, and no telemetry. Nobody but you receives anything it collects.
@@ -36,6 +36,12 @@ they joined and who invited them, hashes of their tokens and invitation links (n
 when a token was last used, and an audit log of invitations, role changes, renames and
 revocations. Members see each other's names, roles and pictures; only owner and admins see token
 counts and the audit log.
+
+Since 0.9.36, when a turn is interrupted (Claude Code 2.1.335 or later), the raw input Claude Code
+gives its `Interrupt` hook (at most 64 KB) is appended to `interrupts.jsonl` in
+`~/.claude/session-board/` (or `SESSION_BOARD_DIR`), in local and in server mode alike. It is never
+sent anywhere. Its content is whatever Claude Code puts there, not redacted. The file is capped at
+1 MB, with one older file (`interrupts.jsonl.1`) kept.
 
 ## Where it goes
 

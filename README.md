@@ -123,6 +123,7 @@ server.
 **What runs**
 
 - **Hooks** (`hooks/hooks.json` → `hooks/report.mjs`): one zero-dependency Node script run by Claude Code on hook events (SessionStart, PreToolUse, Stop…). It turns the session state into tickets.
+- **Interrupt observer** (`hooks/hooks.json` → `hooks/interrupt.mjs`, Claude Code 2.1.335 or later): when a turn is interrupted, appends the raw hook input as one `{ts, payload}` line to `~/.claude/session-board/interrupts.jsonl` (or under `SESSION_BOARD_DIR`; 1 MB, one older file kept). It changes nothing in the session or on the board. The plugin declares no minimum Claude Code version for it, so older versions keep everything else.
 - **MCP server** (`mcp/server.mjs`, stdio): lets Claude create/update/list tickets through MCP tools (`ticket_create`, `ticket_next`, …).
 - **Mod** (`hooks/hooks.json` → `modules: ["./mod.mjs"]`): draws the status line and implements an instant `/board` in the terminal (Claude Code v2.1.287+).
 - **Slash commands** (`commands/*.md`): `/board`, `/ticket`, `/install-cloud` just run the Node scripts in `scripts/`.
