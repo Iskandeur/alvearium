@@ -1,4 +1,5 @@
 ---
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/board.mjs":*)
 description: Show the ticket board of every Claude Code session - waiting on you, in progress, to do
 argument-hint: "[--here] [--repo <name>] [--q <text>] | sync | doctor [--ticket <title>]"
 ---

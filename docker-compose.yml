@@ -1,5 +1,7 @@
 # session-board server. Secrets never live in this file:
 #   echo "$(openssl rand -hex 32)" > token && chmod 600 token
+#   mkdir -p data                  # else Docker creates it as root and the server cannot write it
+#   printf 'SB_UID=%s\nSB_GID=%s\n' "$(id -u)" "$(id -g)" >> .env   # the container reads the token as you
 #   docker compose up -d --build
 # Variables (all optional, put them in .env next to this file):
 #   SB_TOKEN_FILE  path of the token file on the host        (default ./token)
