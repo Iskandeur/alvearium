@@ -676,11 +676,19 @@ export function createApp({ token, agents = [], store, page, changelog = loadCha
         // An invited member's session is never linked to a ticket: the board's comments stay off its turns.
         if (auth.kind === 'member') delete evt.identity.ticket;
         const rec = store.ingest(scopeEvent(evt, auth));
+        // 0.9.38: the session belongs to whoever sent its first event; only that caller acknowledges or
+        // receives its tags.
+        const caller = auth.kind === 'agent' ? `agent:${auth.actor}` : auth.kind === 'member' ? `member:${auth.member}` : 'user';
+        const own = store.claimSession(evt.identity.sessionId, caller) === caller;
+        // `mentions_ack` (0.9.38 hooks): the tags the hook wrote into a turn. An array, even empty, also
+        // says the hook acknowledges: a tag stays due until then.
+        const acks = Array.isArray(body.mentions_ack) ? body.mentions_ack : null;
+        if (acks && own) store.ackSessionMentions(evt.identity.sessionId, acks);
         // `mentions: true` (sent by the prompt hook from 0.9.0): the owner's comments that tag this session,
         // and (0.9.2) every new comment on the ticket the session was opened on, from any author.
         // Never to an invited member: the owner's words are not an instruction for someone else's Claude.
-        const asked = body.mentions === true && auth.kind !== 'member';
-        const mentions = asked ? store.takeSessionMentions(evt.identity.sessionId) : undefined;
+        const asked = body.mentions === true && auth.kind !== 'member' && own;
+        const mentions = asked ? store.takeSessionMentions(evt.identity.sessionId, undefined, { ack: !!acks }) : undefined;
         const linked = asked ? store.takeLinkedComments(evt.identity.sessionId) : undefined;
         return send(res, 202, { ok: true, state: rec.state, server_version: VERSION, ...(mentions ? { mentions } : {}), ...(linked?.length ? { linked } : {}) });
       }
@@ -779,7 +787,8 @@ export function createApp({ token, agents = [], store, page, changelog = loadCha
         return send(res, out ? 200 : 404, { actor: out });
       }
       if (path === '/api/facets' && m === 'GET') return send(res, 200, store.facets());
-      if (path === '/api/sessions/taggable' && m === 'GET') return send(res, 200, { sessions: store.taggableSessions() });
+      // Only the owner tags sessions: anyone else gets an empty list, not the owner's recent sessions.
+      if (path === '/api/sessions/taggable' && m === 'GET') return send(res, 200, { sessions: auth.kind === 'user' ? store.taggableSessions() : [] });
       if (path === '/api/sessions' && m === 'GET') {
         const lim = Math.min(Number(url.searchParams.get('limit')) || 100, 500);
         return send(res, 200, store.listSessions({ repo: url.searchParams.get('repo') || undefined, limit: lim }));

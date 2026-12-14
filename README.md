@@ -469,10 +469,14 @@ server keeps this per reader (`ticket_seen`), so a ticket read on the phone is r
 seen in the last 30 minutes (`GET /api/sessions/taggable`), each as `@session/<first 8 characters of its
 id>` with its repo, subject and start time. The comment waits in that session's queue; at the session's
 next prompt, its `UserPromptSubmit` hook asks the server for it (`"mentions": true` in the event, the
-reply carries `mentions`) and adds it to the turn as context, with the ticket key to answer on. Each
-comment is delivered once. Only the owner's comments are queued (an agent's never are), never to an
-invited member's session, and a handle that matches two sessions reaches neither. A session idle at its
-prompt gets the comment when the human next writes in it.
+reply carries `mentions`) and adds it to the turn as context, with the ticket key to answer on. Only the
+token that sent the session's first event receives its tags. From 0.9.38 the hook acknowledges what it
+added: the ids go back with its next event (`"mentions_ack": [...]`), and a comment not acknowledged is
+handed again at the next prompt, at most 3 times; a hook that sends no `mentions_ack` gets each comment
+once, as before. Only the owner's comments are queued (an agent's never are), never to an invited
+member's session (it has no handle and is not in the list, which only the owner can read), and a handle
+that matches two sessions reaches neither. A session idle at its prompt gets the comment when the human
+next writes in it.
 
 **A session opened on a ticket follows that ticket.** Start a session with `SESSION_BOARD_TICKET=ALV-12`
 in its environment (a launcher behind a "continue this ticket" button sets it) and the board links the
