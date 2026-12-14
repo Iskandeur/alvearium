@@ -3,7 +3,7 @@
 // Contract: never block the session, never fail. Always exit 0, swallow every error.
 import { existsSync } from 'node:fs';
 import { VERSION } from '../lib/core.mjs';
-import { applyAgentFlag, handleHook, linkedContext, mentionsContext, oldPluginNotice, pluginUpdateNotice, staleCopyNotice } from '../lib/runtime.mjs';
+import { applyAgentFlag, handleHook, linkedContext, mentionsContext, oldPluginNotice, pluginUpdateNotice, rememberMentionAck, staleCopyNotice } from '../lib/runtime.mjs';
 
 const MAX_STDIN = 2 * 1024 * 1024;
 const HARD_DEADLINE_MS = 4000;
@@ -51,7 +51,13 @@ try {
   // opened on (SESSION_BOARD_TICKET): added to the turn the human just started.
   if (event === 'UserPromptSubmit' && (out.mentions?.length || out.linked?.length)) {
     const additionalContext = [mentionsContext(out.mentions), linkedContext(out.linked)].filter(Boolean).join('\n\n');
-    if (additionalContext) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext } }) + '\n');
+    if (additionalContext) {
+      process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext } }) + '\n');
+      // Written: the next event acknowledges these tags; until then the board keeps them due.
+      try {
+        rememberMentionAck(input.session_id, out.mentions);
+      } catch {}
+    }
   }
   if (process.env.SESSION_BOARD_DEBUG === '1') {
     const { loadConfig, routeOf } = await import('../lib/runtime.mjs');
