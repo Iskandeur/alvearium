@@ -88,7 +88,7 @@ dark mode, the phone layouts, and a change made in one tab showing up in another
 2. **Restart your open Claude Code sessions**: a plugin loads when a session starts.
 3. **Look**: type `/board` in a session. Tickets for your sessions are already there.
 4. **Ask for work to be tracked**: *"Split this migration into steps and file a ticket for anything
-   I have to do."* The agent files them; `/ticket next` shows what is left.
+   I have to do."* The agent files them; `/alvearium:ticket next` shows what is left.
 5. **Want the web page, sharing or a phone view?** Host the server (one Docker image): see
    [*The web page*](#the-web-page) and [*Pointing a machine at a server*](#pointing-a-machine-at-a-server).
    **Codex CLI?** One script: [*Use with OpenAI Codex CLI*](#use-with-openai-codex-cli).
@@ -126,7 +126,7 @@ server.
 - **Interrupt observer** (`hooks/hooks.json` → `hooks/interrupt.mjs`, Claude Code 2.1.335 or later): when a turn is interrupted, appends the raw hook input as one `{ts, payload}` line to `~/.claude/session-board/interrupts.jsonl` (or under `SESSION_BOARD_DIR`; 1 MB, one older file kept). It changes nothing in the session or on the board. The plugin declares no minimum Claude Code version for it, so older versions keep everything else.
 - **MCP server** (`mcp/server.mjs`, stdio): lets Claude create/update/list tickets through MCP tools (`ticket_create`, `ticket_next`, …).
 - **Mod** (`hooks/hooks.json` → `modules: ["./mod.mjs"]`): draws the status line and implements an instant `/board` in the terminal (Claude Code v2.1.287+).
-- **Slash commands** (`commands/*.md`): `/board`, `/ticket`, `/install-cloud` just run the Node scripts in `scripts/`.
+- **Slash commands** (`commands/*.md`): `/alvearium:board`, `/alvearium:ticket`, `/alvearium:install-cloud` just run the Node scripts in `scripts/`. The first two pre-approve their own script, and only it, so they also work in the default permission mode. This README writes `/ticket` for short: on a terminal with the plugin, type `/alvearium:ticket` (the bare name exists only in the copy committed for cloud sessions).
 - **Under Codex**: the same hook script and MCP server, started by Codex with `--codex` (see *Use with OpenAI Codex CLI*). No mod, no slash commands.
 
 **What it reads**
@@ -1027,6 +1027,8 @@ Run the server once, anywhere reachable over HTTPS:
 ```bash
 git clone https://github.com/Iskandeur/alvearium && cd alvearium
 openssl rand -hex 32 > token && chmod 600 token
+mkdir -p data                       # else Docker creates it as root and the server cannot write it
+printf 'SB_UID=%s\nSB_GID=%s\n' "$(id -u)" "$(id -g)" >> .env   # the container reads the token as you
 docker compose up -d --build        # or: SESSION_BOARD_TOKEN=… node server/server.mjs
 ```
 
@@ -1050,10 +1052,10 @@ start `claude` themselves can load the plugin without installing it (`claude --p
 
 ### Checking that it works
 
-1. `/alvearium:board` (or `/board`) prints the board. Its first line ends with `source: server`
+1. `/alvearium:board` prints the board. Its first line ends with `source: server`
    when the URL and token are picked up (`source: this machine (local mode)` otherwise); an
    unreachable server prints
-   `could not load the board`.
+   `could not load the board`. (The instant `/board` of the mod prints the lanes without that line.)
 2. Ask Claude: *“create a test ticket on the board”*. It calls `ticket_create`; the ticket shows on
    the page within a second (open `https://board.example.com/#token=<token>` once, the browser
    remembers the token). Delete the test session afterwards from the page, or with
@@ -1439,7 +1441,7 @@ and lists the session ticket of that run, which the board shows too.
   Claude is working; on older versions `/alvearium:board` prints it through Claude. In a cloud
   session with `SESSION_BOARD_TOKEN=proxy` the mod stays out of the way (its requests would not
   carry the proxy's credential): `/board` is then the plugin command, which goes through the proxy.
-- **`/ticket`**: `new <title> [--label a,b] [--priority P1] [--parent SB-3] [--blocked-by SB-2]`,
+- **`/alvearium:ticket`** (`/ticket` in a cloud session): `new <title> [--label a,b] [--priority P1] [--parent SB-3] [--blocked-by SB-2]`,
   `next [--all]`, `done <KEY> [note]`, `status <KEY> <status>`, `priority <KEY> <P0-P3|none>`,
   `block <KEY> --by <KEY>` / `unblock`, `list [--all] [words]` (default: open tickets of this repo),
   `show <KEY>`, `comment <KEY> <text>`.

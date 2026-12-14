@@ -2,6 +2,15 @@
   "about": "What each version changes for the people who use the board, newest first. The page shows the current version's items once per browser (\"What's new\") and the whole list behind \"See all\". Write for users, 3 to 5 short items per version, no internal names.",
   "releases": [
     {
+      "version": "0.9.37",
+      "date": "2026-12-14",
+      "items": [
+        "/alvearium:board and /alvearium:ticket now run in the default permission mode; on a fresh install they were refused.",
+        "The server setup steps now work on a fresh clone: create the data folder and run the container as your own user.",
+        "The README names the ticket command as you type it: /alvearium:ticket."
+      ]
+    },
+    {
       "version": "0.9.36",
       "date": "2026-12-05",
       "items": [
