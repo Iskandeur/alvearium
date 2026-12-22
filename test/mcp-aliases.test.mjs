@@ -41,3 +41,21 @@ test('ticket_list passes `query` and `labels` like `q` and `label`, and reads st
   assert.equal(seen[1].q, 'a');
   assert.equal(seen[1].label, 'x');
 });
+
+test('the ticket tools accept `id` as an alias of `key`, and name the field when both are missing', async () => {
+  const seen = [];
+  const backend = {
+    source: 'local',
+    get: async (key) => (seen.push(['get', key]), { key, title: 't', status: 'todo', assignee: 'user', events: [] }),
+    comment: async (key) => (seen.push(['comment', key]), { key, comments_count: 1 }),
+    update: async (key, patch) => (seen.push(['update', key, patch]), { key, title: 't', status: 'done', assignee: 'user' }),
+  };
+  await callTool('ticket_get', { id: 'ALV-1' }, { backend, context });
+  await callTool('ticket_get', { key: 'ALV-2', id: 'ALV-1' }, { backend, context });
+  await callTool('ticket_comment', { id: 'ALV-3', text: 'x' }, { backend, context });
+  await callTool('ticket_update', { id: 'ALV-4', status: 'done' }, { backend, context });
+  assert.deepEqual(seen, [['get', 'ALV-1'], ['get', 'ALV-2'], ['comment', 'ALV-3'], ['update', 'ALV-4', { status: 'done' }]], '`key` wins, `id` is not sent on');
+  for (const tool of ['ticket_get', 'ticket_update', 'ticket_comment', 'ticket_hold', 'ticket_message']) {
+    await assert.rejects(callTool(tool, { text: 'x' }, { backend, context }), new RegExp(`${tool}: "key" is required`));
+  }
+});

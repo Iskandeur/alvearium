@@ -2,6 +2,15 @@
   "about": "What each version changes for the people who use the board, newest first. The page shows the current version's items once per browser (\"What's new\") and the whole list behind \"See all\". Write for users, 3 to 5 short items per version, no internal names.",
   "releases": [
     {
+      "version": "0.9.39",
+      "date": "2026-12-22",
+      "items": [
+        "An agent that names a ticket by its id instead of its key now reaches the right ticket.",
+        "When it gives both, the key wins, as before.",
+        "A ticket tool called without a ticket now says which field is missing, instead of \"undefined is not on the board\"."
+      ]
+    },
+    {
       "version": "0.9.38",
       "date": "2026-12-14",
       "items": [

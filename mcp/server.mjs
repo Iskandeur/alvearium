@@ -423,8 +423,17 @@ const boardWhere = (backend) => (backend?.source && backend.source !== 'local' ?
 /** `me` = the agent calling the tool (SESSION_BOARD_ACTOR, `codex` under Codex, else `claude`). */
 const who = (value, context) => (value === 'me' ? context.actor || 'claude' : value);
 
+/** A ticket tool called with `id` instead of `key` means the same ticket; with neither, name the field instead of looking up "undefined". */
+function withKey(tool, args) {
+  const { id, ...rest } = args ?? {};
+  const key = [rest.key, id].find((v) => typeof v === 'string' && v.trim());
+  if (!key) throw new Error(`${tool}: "key" is required (the ticket, e.g. ALV-12)`);
+  return { ...rest, key };
+}
+
 export async function callTool(name, args = {}, { backend, context, env = process.env }) {
   if (args && typeof args === 'object' && args.assignee === 'me') args = { ...args, assignee: who('me', context) };
+  if (TOOLS.find((t) => t.name === name)?.inputSchema.required?.includes('key')) args = withKey(name, args);
   switch (name) {
     case 'ticket_create': {
       mustFit('ticket_create', args.body, MAX_BODY_CHARS, 'body');
