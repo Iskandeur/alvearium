@@ -99,7 +99,7 @@ test('mcp over stdio: initialize, tools/list, ticket_create attached to the curr
   }
 
   // Claude Code exports CLAUDE_CODE_SESSION_ID to its children: it wins over the cwd lookup.
-  const c2 = client({ SESSION_BOARD_DIR: dir, CLAUDE_CODE_SESSION_ID: 'from-env' });
+  const c2 = client({ SESSION_BOARD_DIR: dir, CLAUDE_CODE_SESSION_ID: 'from-env', SESSION_BOARD_LOCAL: '1' });
   try {
     await c2.request('initialize', {});
     const r = await c2.request('tools/call', { name: 'ticket_create', arguments: { title: 'Env session' } });
