@@ -376,7 +376,7 @@ function mcp(env, cwd) {
 
 test('feedback via MCP stdio: board_feedback files a feedback ticket with its context; it stays out of the board', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sb-fb-'));
-  const c = mcp({ SESSION_BOARD_DIR: dir, CLAUDE_CODE_SESSION_ID: 'fb-sess', SESSION_BOARD_ACTOR: 'job-42' }, resolve(import.meta.dirname, '..'));
+  const c = mcp({ SESSION_BOARD_DIR: dir, SESSION_BOARD_LOCAL: '1', CLAUDE_CODE_SESSION_ID: 'fb-sess', SESSION_BOARD_ACTOR: 'job-42' }, resolve(import.meta.dirname, '..'));
   try {
     const r = await c.call('board_feedback', { title: 'ticket_list ignores the label filter', detail: 'Asked label=deploy, got everything.', type: 'bug', about: 'ticket_list' });
     assert.equal(r.result.isError, undefined, JSON.stringify(r));

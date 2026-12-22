@@ -54,7 +54,12 @@ test('mcp over stdio: initialize, tools/list, ticket_create attached to the curr
   // The hooks have seen a session in this directory: the MCP server attaches tickets to it.
   await handleHook('UserPromptSubmit', { session_id: 'mcp-sess', cwd: ROOT, prompt: 'set up CI' }, { env: { SESSION_BOARD_DIR: dir } });
 
-  const c = client({ SESSION_BOARD_DIR: dir });
+  const unset = client({ SESSION_BOARD_DIR: dir });
+  const no = await unset.request('tools/call', { name: 'ticket_create', arguments: { title: 'lost' } });
+  assert.equal(no.result.isError, true);
+  assert.match(no.result.content[0].text, /no board server is configured.*Nothing was saved/);
+  await unset.close();
+  const c = client({ SESSION_BOARD_DIR: dir, SESSION_BOARD_LOCAL: '1' });
   try {
     const init = await c.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
     assert.equal(init.result.serverInfo.name, 'alvearium');

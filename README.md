@@ -486,7 +486,7 @@ actor, each delivered once. The owner's comments are quoted as the owner's words
 comment is quoted as information from that author, to check, not an instruction. Only the linked ticket,
 never another one; an invited member's session is never linked. This does not change tags: a tag
 (`@session/…`) still reaches a session only from the owner's comments. Taking up a ticket, read it whole
-with `ticket_get` and `full: true` (the default view keeps the last 15 entries, comments shortened, and says what it hides). A long history
+with `ticket_get` and `full: true` (the default view keeps the last 5 comments, shortened, and says what it hides; `SESSION_BOARD_TICKET_GET=long` brings back the last 15 entries). A long history
 comes in pages of about 60,000 characters; the answer names the `from=N` that reads the next page.
 
 Pictures pasted into a comment are visible to the assistant (0.9.22): `ticket_get` lists each one under its
@@ -1437,6 +1437,54 @@ and lists the session ticket of that run, which the board shows too.
 - **Codex cloud tasks are not covered**; only Codex CLI on your machine. The cloud copy
   (*Cloud sessions* above) is for claude.ai/code.
 - The data folder keeps its name, `~/.claude/session-board/`, on a machine that only has Codex.
+
+## Any other agent: the tools over HTTP (0.9.40)
+
+The board server answers MCP over HTTP on `POST /api/mcp`: the same ten tools, with one address and one token,
+and no program to start in each session. Every call goes through the server's own API with the caller's token, so
+a token can do exactly what it could already do. `BOARD_MCP_HTTP=0` closes the entry.
+
+Who can reach it: whoever reaches the server's port and holds a token. A proxy in front of the board should keep it
+closed (`server/routes.json` says `proxy: false`). Give each tool [its own agent token](#agent-tokens-040): what it
+writes is then signed with its name.
+
+**OpenCode** (`~/.config/opencode/opencode.json`):
+
+```json
+{
+  "mcp": {
+    "alvearium": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8793/api/mcp",
+      "oauth": false,
+      "headers": { "Authorization": "Bearer {env:ALVEARIUM_TOKEN}", "X-Session-Board-Actor": "opencode" }
+    }
+  }
+}
+```
+
+**Antigravity** (`~/.gemini/config/mcp_config.json`; written from its documentation, not tried yet):
+
+```json
+{
+  "mcpServers": {
+    "alvearium": {
+      "serverUrl": "http://127.0.0.1:8793/api/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN", "X-Session-Board-Actor": "antigravity" }
+    }
+  }
+}
+```
+
+Optional headers: `X-Session-Board-Actor-Name`, `X-Session-Board-Repo` (`owner/name`), `X-Session-Board-Machine`,
+`X-Session-Board-Thread`, `X-Session-Board-Session`.
+
+**Claude Code**: `claude --plugin-dir <checkout>/http` loads the plugin with these tools instead of the local program,
+with `SESSION_BOARD_URL` and `SESSION_BOARD_TOKEN` in the environment. The hooks are the same.
+
+A machine that cannot reach the port keeps the local program (`node mcp/server.mjs`) with `SESSION_BOARD_URL` and
+`SESSION_BOARD_TOKEN`. Without a token that program refuses to write, and says why; `SESSION_BOARD_LOCAL=1` keeps
+tickets on this machine on purpose.
 
 ## In the terminal
 

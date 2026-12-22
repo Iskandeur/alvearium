@@ -49,6 +49,8 @@
 //                                   replaces the snapshot (lib/roi.mjs); a snapshot older than 6 h is ignored
 //   GET  /api/closures              what became of each actor's closures per week (?weeks=8): { rows, lines, read_as }, no score
 //   GET  /api/actions               ticket actions declared by this installation (owner, admin; empty for others)
+//   POST /api/mcp                   the ticket tools for MCP clients over HTTP (server/mcp-http.mjs), Bearer token only;
+//                                   BOARD_MCP_HTTP=0 closes it
 //   POST /api/tickets/:key/actions/:id  owner, admin: run one (the server calls its webhook, see server/actions.mjs)
 import { createServer } from 'node:http';
 import { pwaRoute } from './pwa.mjs';
@@ -67,6 +69,7 @@ import '../lib/roi.mjs';
 import { CLOSURES_FIGURE, WEEK_MS, closureRows, describeClosureRow, weekOf } from '../lib/closures.mjs';
 import { inviteRoutes } from './invites.mjs';
 import { actionRoutes, loadActions } from './actions.mjs';
+import { MCP_PATH, mcpRoute } from './mcp-http.mjs';
 import { Accounts, GRANTABLE_ROLES, OWNER_ID, SESSION_TTL_MS, can } from '../lib/accounts.mjs';
 import { isEntryPoint } from '../lib/core.mjs';
 import { normalizePr, startHoldClock } from '../lib/hold.mjs';
@@ -585,7 +588,7 @@ export function staleAfterSeconds(raw) {
   return Number.isInteger(n) && n >= 30 && n <= 86400 ? n : STALE_AFTER_S;
 }
 
-export function createApp({ token, agents = [], store, page, changelog = loadChangelog(), heartbeatMs = HEARTBEAT_MS, accounts = new Accounts(store), limiter = new Limiter(), trustProxy = false, extraRoutes = inviteRoutes(), ticketActions = null, settings = { missing: [] }, attachmentMax = ATTACHMENT_MAX_BYTES, staleAfter = STALE_AFTER_S, captureAssignee = 'claude' }) {
+export function createApp({ token, agents = [], store, page, changelog = loadChangelog(), heartbeatMs = HEARTBEAT_MS, accounts = new Accounts(store), limiter = new Limiter(), trustProxy = false, extraRoutes = inviteRoutes(), ticketActions = null, settings = { missing: [] }, attachmentMax = ATTACHMENT_MAX_BYTES, staleAfter = STALE_AFTER_S, captureAssignee = 'claude', mcpHttp = true }) {
   const streams = new Set();
   /** 0.9.30: the page with the figure cards (lib/figures.mjs) in its slot; a page without the slot is served as it is. */
   const pageHtml = String(page).replace(FIGURES_SLOT, () => `/*FIGURES*/${figuresForPage()}`);
@@ -659,6 +662,7 @@ export function createApp({ token, agents = [], store, page, changelog = loadCha
       // `me` is who "assignee:me" names in a search (0.10.0): the owner, or the invited member reading.
       const withUnread = (f) => ({ ...f, me: auth.kind === 'member' ? auth.member : 'user', ...(url.searchParams.get('unread') === '1' ? { unread: actorOf(req, store) } : {}) });
       const mustWrite = () => (can(auth, 'write') ? false : (forbidden(res, 'change the board', auth), true));
+      if (path === MCP_PATH && mcpHttp) return await mcpRoute(req, res, { auth, store, send, jsonBody, maxBody: MAX_TICKET_REQUEST });
       if (extraRoutes?.private && (await extraRoutes.private(req, res, url, { ...ctx, auth, actorOf }))) return;
       if (ticketActions?.private && (await ticketActions.private(req, res, url, { ...ctx, auth, actorOf }))) return;
       if ((await accountRoutes(req, res, url, { ...ctx, auth, streams }))) return;
@@ -937,7 +941,7 @@ if (isEntryPoint(import.meta.url)) {
   const page = readFileSync(join(HERE, 'page.html'), 'utf8');
   const settings = settingsReport(loadManifest(HERE));
   for (const l of warnLines(settings)) console.warn(l);
-  const server = createServer(createApp({ token, agents, store, page, settings, trustProxy: process.env.SESSION_BOARD_TRUST_PROXY === '1', ticketActions: actionRoutes({ actions }), attachmentMax: attachmentMaxBytes(process.env.BOARD_ATTACHMENT_MAX_MB), staleAfter: staleAfterSeconds(process.env.BOARD_STALE_AFTER_SECONDS), captureAssignee: String(process.env.BOARD_CAPTURE_ASSIGNEE || '').trim() || 'claude' }));
+  const server = createServer(createApp({ token, agents, store, page, settings, trustProxy: process.env.SESSION_BOARD_TRUST_PROXY === '1', ticketActions: actionRoutes({ actions }), attachmentMax: attachmentMaxBytes(process.env.BOARD_ATTACHMENT_MAX_MB), staleAfter: staleAfterSeconds(process.env.BOARD_STALE_AFTER_SECONDS), captureAssignee: String(process.env.BOARD_CAPTURE_ASSIGNEE || '').trim() || 'claude', mcpHttp: process.env.BOARD_MCP_HTTP !== '0' }));
   const port = Number(process.env.PORT || 8793);
   server.listen(port, process.env.HOST || '0.0.0.0', () => console.log(`alvearium listening on :${port}`));
   const stop = () => {
