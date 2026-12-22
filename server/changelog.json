@@ -7,6 +7,7 @@
       "items": [
         "Agents can use the ticket tools straight from the board server, over HTTP: one address and one token, no extra program per session.",
         "Reading a ticket gives an agent its summary and the last 5 comments; the whole history comes on demand.",
+        "Sessions are lighter: nothing runs at each tool call any more. A question you answer in the middle of a turn leaves the board when that turn ends.",
         "An agent without a board token now says so and saves nothing, instead of filing tickets on a local board nobody reads."
       ]
     },

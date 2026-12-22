@@ -40,7 +40,7 @@
 //   POST /api/tickets/:key/seen     you opened it: its replies are read (stored per reader, on every device)
 //   GET  /api/facets                values to filter on (repos, sessions, machines, labels, kinds)
 //   GET  /api/sessions              sessions, most recent first (?repo)
-//   GET  /api/sessions/taggable     sessions seen in the last 30 min, each with its @session/… handle
+//   GET  /api/sessions/taggable     sessions seen in the last 2 h, each with its @session/… handle
 //   POST /api/import                { board, machine, sessions, tickets }: a machine's local board.db,
 //                                   idempotent per (board, ticket id); the plugin sends it once
 //   DELETE /api/sessions/:id        a session and its tickets (cleanup, tests)

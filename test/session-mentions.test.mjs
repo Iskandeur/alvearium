@@ -70,7 +70,7 @@ test('taggable sessions: recent and not closed, each with its handle', async () 
   assert.equal(list.length, 1);
   assert.equal(list[0].handle, 'session/1a2b3c4d');
   assert.equal(list[0].repo, 'acme/api');
-  assert.deepEqual(store.taggableSessions(store.clock() + 3_600_000), [], 'quiet for an hour: not offered');
+  assert.deepEqual(store.taggableSessions(store.clock() + 3 * 3_600_000), [], 'quiet for three hours: not offered');
 });
 
 test('mentionsContext: the comment, its ticket and how to answer; nothing when empty', () => {

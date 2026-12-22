@@ -172,3 +172,14 @@ test('legacy import: an idle "your turn" is a review, not a context-free questio
   assert.equal(store.listTickets(parseFilters({ kind: 'question', archived: '1' })).tickets.length, 0);
   assert.equal(store.present(store.findExternal('old', 'session')).status, 'review');
 });
+
+test('without a hook per tool call (0.9.40): a permission answered mid-turn closes at the end of the turn', async () => {
+  const store = await openStore(':memory:');
+  const { fire } = driver(store);
+  fire('UserPromptSubmit', { prompt: 'deploy' });
+  fire('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'make deploy' } });
+  assert.equal(store.openWaitTickets('s1').length, 1);
+  fire('Stop', { last_assistant_message: 'Deployed.' });
+  assert.equal(store.openWaitTickets('s1').length, 0);
+  assert.equal(sessionTicket(store).status, 'review');
+});

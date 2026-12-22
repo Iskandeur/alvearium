@@ -42,8 +42,6 @@ export const MCP_ENV_VARS = [
 export const CODEX_EVENTS = {
   SessionStart: false,
   UserPromptSubmit: true,
-  PreToolUse: true,
-  PostToolUse: true,
   PermissionRequest: true,
   Stop: false,
   SubagentStart: true,
@@ -79,7 +77,7 @@ export function mergeCodexHooks(existing, { remove = false, root = ROOT } = {}) 
     for (const [ev, isAsync] of Object.entries(CODEX_EVENTS)) {
       const hook = { type: 'command', command: hookCommand(ev, root), timeout: ev === 'SessionEnd' ? 3 : 5 };
       if (isAsync) hook.async = true;
-      const group = ['PreToolUse', 'PostToolUse', 'PermissionRequest'].includes(ev) ? { matcher: '*', hooks: [hook] } : { hooks: [hook] };
+      const group = ev === 'PermissionRequest' ? { matcher: '*', hooks: [hook] } : { hooks: [hook] };
       hooks[ev] = [...(hooks[ev] || []), group];
     }
   }

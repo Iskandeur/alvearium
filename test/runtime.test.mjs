@@ -157,9 +157,12 @@ test('install-repo: merges idempotently next to existing hooks, and uninstalls c
   const twice = mergeRepoHooks(once);
   assert.deepEqual(twice, once, 'idempotent');
   assert.equal(once.hooks.Stop.length, 2, 'keeps the user hook');
-  assert.ok(once.hooks.PreToolUse[0].hooks[0].command.includes(MARKER));
-  assert.ok(once.hooks.PreToolUse[0].hooks[0].command.endsWith('--cloud-only'));
-  assert.equal(once.hooks.PreToolUse[0].hooks[0].async, true);
+  assert.ok(once.hooks.UserPromptSubmit[0].hooks[0].command.includes(MARKER));
+  assert.ok(once.hooks.UserPromptSubmit[0].hooks[0].command.endsWith('--cloud-only'));
+  assert.equal(once.hooks.UserPromptSubmit[0].hooks[0].async, true);
+  // 0.9.40: nothing per tool call; an older install loses those two at its next refresh.
+  const old = { hooks: { ...once.hooks, PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `node "$CLAUDE_PROJECT_DIR/${MARKER}" PreToolUse --cloud-only` }] }] } };
+  assert.equal('PreToolUse' in mergeRepoHooks(old).hooks, false);
   const removed = mergeRepoHooks(once, { remove: true });
   assert.deepEqual(removed, existing);
 
