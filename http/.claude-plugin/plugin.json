@@ -1,0 +1,44 @@
+{
+  "name": "alvearium",
+  "displayName": "Alvearium",
+  "version": "0.9.40",
+  "description": "Alvearium: one ticket board for all your coding-agent sessions (Claude Code in the terminal and on claude.ai/code, and OpenAI Codex CLI) and their agents: what waits on you, what is in progress, what to do next. Live updates, dependencies, priorities, who-talks-to-whom history and a feedback inbox.",
+  "author": {
+    "name": "Iskandeur",
+    "url": "https://github.com/Iskandeur"
+  },
+  "homepage": "https://github.com/Iskandeur/alvearium",
+  "repository": "https://github.com/Iskandeur/alvearium",
+  "documentationUrl": "https://github.com/Iskandeur/alvearium#readme",
+  "supportUrl": "https://github.com/Iskandeur/alvearium/issues",
+  "privacyPolicyUrl": "https://github.com/Iskandeur/alvearium/blob/main/PRIVACY.md",
+  "license": "MIT",
+  "keywords": [
+    "agents",
+    "cloud",
+    "dashboard",
+    "dependencies",
+    "feedback",
+    "hooks",
+    "kanban",
+    "mcp",
+    "mod",
+    "notifications",
+    "priority",
+    "realtime",
+    "sessions",
+    "statusline",
+    "tickets"
+  ],
+  "mcpServers": {
+    "tickets": {
+      "type": "http",
+      "url": "${SESSION_BOARD_URL}/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${SESSION_BOARD_TOKEN}",
+        "X-Session-Board-Actor": "${SESSION_BOARD_ACTOR:-claude}",
+        "X-Session-Board-Thread": "${SESSION_BOARD_THREAD:-}"
+      }
+    }
+  }
+}

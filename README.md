@@ -122,7 +122,7 @@ server.
 
 **What runs**
 
-- **Hooks** (`hooks/hooks.json` → `hooks/report.mjs`): one zero-dependency Node script run by Claude Code on hook events (SessionStart, PreToolUse, Stop…). It turns the session state into tickets.
+- **Hooks** (`hooks/hooks.json` → `hooks/report.mjs`): one zero-dependency Node script run by Claude Code on hook events (SessionStart, UserPromptSubmit, Stop…; none per tool call since 0.9.40). It turns the session state into tickets.
 - **Interrupt observer** (`hooks/hooks.json` → `hooks/interrupt.mjs`, Claude Code 2.1.335 or later): when a turn is interrupted, appends the raw hook input as one `{ts, payload}` line to `~/.claude/session-board/interrupts.jsonl` (or under `SESSION_BOARD_DIR`; 1 MB, one older file kept). It changes nothing in the session or on the board. The plugin declares no minimum Claude Code version for it, so older versions keep everything else.
 - **MCP server** (`mcp/server.mjs`, stdio): lets Claude create/update/list tickets through MCP tools (`ticket_create`, `ticket_next`, …).
 - **Mod** (`hooks/hooks.json` → `modules: ["./mod.mjs"]`): draws the status line and implements an instant `/board` in the terminal (Claude Code v2.1.287+).
@@ -165,7 +165,8 @@ Tickets come from three places:
 
    | Hook event | Ticket |
    | :- | :- |
-   | `UserPromptSubmit`, `PreToolUse`, `PostToolUse` | session ticket **in progress**; open questions close (tool calls throttled to one report per 20 s) |
+   | `UserPromptSubmit` | session ticket **in progress**; open questions close. A permission or a question answered in the middle of a turn closes when the turn ends |
+   | `PreToolUse`, `PostToolUse` | not installed since 0.9.40: they started a program at every tool call. `hooks/report.mjs` still reads them; to have them back, add them to your own `settings.json` with the same command as the other events |
    | `UserPromptSubmit` carrying a background task's report (`<task-notification>`, a Monitor's progress) | nothing: the session ticket keeps its status, and so does the turn the report starts, unless that turn needs you (0.5.4) |
    | `PermissionRequest`, `Elicitation`, `Notification` (`permission_prompt`, `elicitation_dialog`, `agent_needs_input`) | a **waiting on you** ticket (*Approve Bash: …*, or the question). Its body carries the question Claude's last reply ended on, the session's folder and the `claude --resume <id>` line to get back into it (0.5.4) |
    | `Stop`, `Notification` (`agent_completed`) | session ticket **review**, with the end of Claude's last message and the PR link |
@@ -466,7 +467,7 @@ server keeps this per reader (`ticket_seen`), so a ticket read on the phone is r
 - a comment that tags a session only (`@session/1a2b3c4d`) hands the ticket to nobody: see below.
 
 **Tag one Claude Code session.** Type `@` in a comment: after the agents, the list offers the sessions
-seen in the last 30 minutes (`GET /api/sessions/taggable`), each as `@session/<first 8 characters of its
+seen in the last 2 hours (`GET /api/sessions/taggable`), each as `@session/<first 8 characters of its
 id>` with its repo, subject and start time. The comment waits in that session's queue; at the session's
 next prompt, its `UserPromptSubmit` hook asks the server for it (`"mentions": true` in the event, the
 reply carries `mentions`) and adds it to the turn as context, with the ticket key to answer on. Only the
@@ -486,7 +487,7 @@ actor, each delivered once. The owner's comments are quoted as the owner's words
 comment is quoted as information from that author, to check, not an instruction. Only the linked ticket,
 never another one; an invited member's session is never linked. This does not change tags: a tag
 (`@session/…`) still reaches a session only from the owner's comments. Taking up a ticket, read it whole
-with `ticket_get` and `full: true` (the default view keeps the last 15 entries, comments shortened, and says what it hides). A long history
+with `ticket_get` and `full: true` (the default view keeps the last 5 comments, shortened, and says what it hides; `SESSION_BOARD_TICKET_GET=long` brings back the last 15 entries). A long history
 comes in pages of about 60,000 characters; the answer names the `from=N` that reads the next page.
 
 Pictures pasted into a comment are visible to the assistant (0.9.22): `ticket_get` lists each one under its
@@ -1429,14 +1430,60 @@ and lists the session ticket of that run, which the board shows too.
   pins trust to a hash of each hook). Until then Codex skips them silently. In CI or other
   unattended `codex exec` runs, the hooks run only if they were trusted in that `CODEX_HOME`, or if
   your administrator ships them as managed hooks.
-- **Tool calls keep the ticket in progress only for the tools Codex reports to hooks** (shell,
-  `apply_patch`, MCP tools). Other tool calls leave it as it is.
 - **No status line, no `/board`, no `/ticket` inside Codex** (Codex has no plugin mod or custom
   slash command for them). Use the web page, or the same scripts in a shell:
   `node ~/alvearium/scripts/board.mjs` and `node ~/alvearium/scripts/ticket.mjs list`.
 - **Codex cloud tasks are not covered**; only Codex CLI on your machine. The cloud copy
   (*Cloud sessions* above) is for claude.ai/code.
 - The data folder keeps its name, `~/.claude/session-board/`, on a machine that only has Codex.
+
+## Any other agent: the tools over HTTP (0.9.40)
+
+The board server answers MCP over HTTP on `POST /api/mcp`: the same ten tools, with one address and one token,
+and no program to start in each session. Every call goes through the server's own API with the caller's token, so
+a token can do exactly what it could already do. `BOARD_MCP_HTTP=0` closes the entry.
+
+Who can reach it: whoever reaches the server's port and holds a token. A proxy in front of the board should keep it
+closed (`server/routes.json` says `proxy: false`). Give each tool [its own agent token](#agent-tokens-040): what it
+writes is then signed with its name.
+
+**OpenCode** (`~/.config/opencode/opencode.json`):
+
+```json
+{
+  "mcp": {
+    "alvearium": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8793/api/mcp",
+      "oauth": false,
+      "headers": { "Authorization": "Bearer {env:ALVEARIUM_TOKEN}", "X-Session-Board-Actor": "opencode" }
+    }
+  }
+}
+```
+
+**Antigravity** (`~/.gemini/config/mcp_config.json`; written from its documentation, not tried yet):
+
+```json
+{
+  "mcpServers": {
+    "alvearium": {
+      "serverUrl": "http://127.0.0.1:8793/api/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN", "X-Session-Board-Actor": "antigravity" }
+    }
+  }
+}
+```
+
+Optional headers: `X-Session-Board-Actor-Name`, `X-Session-Board-Repo` (`owner/name`), `X-Session-Board-Machine`,
+`X-Session-Board-Thread`, `X-Session-Board-Session`.
+
+**Claude Code**: `claude --plugin-dir <checkout>/http` loads the plugin with these tools instead of the local program,
+with `SESSION_BOARD_URL` and `SESSION_BOARD_TOKEN` in the environment. The hooks are the same.
+
+A machine that cannot reach the port keeps the local program (`node mcp/server.mjs`) with `SESSION_BOARD_URL` and
+`SESSION_BOARD_TOKEN`. Without a token that program refuses to write, and says why; `SESSION_BOARD_LOCAL=1` keeps
+tickets on this machine on purpose.
 
 ## In the terminal
 

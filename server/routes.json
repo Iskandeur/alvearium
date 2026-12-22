@@ -3,6 +3,7 @@
   "version": 1,
   "routes": [
     { "method": "POST", "path": "/api/event", "from": ["clients"], "proxy": "ingest", "note": "les hooks ; URL exacte, porte publique du proxy" },
+    { "method": "POST", "path": "/api/mcp", "from": ["clients"], "proxy": false, "note": "les outils des agents par HTTP ; joignable seulement en direct (même machine ou réseau privé), jamais par la porte publique" },
     { "method": "GET", "path": "/api/version", "from": ["clients"], "proxy": true },
     { "method": "GET", "path": "/api/changelog", "from": ["page"], "proxy": true },
     { "method": "POST", "path": "/api/import", "from": ["clients"], "proxy": true },

@@ -51,7 +51,7 @@ test('--codex: the session is the codex agent\'s, unless SESSION_BOARD_ACTOR alr
 test('codex hooks.json: every Codex event we handle, ours replaced on a rerun, other hooks kept', () => {
   const foreign = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo audit' }] };
   const merged = mergeCodexHooks({ hooks: { PreToolUse: [foreign] } }, { root: '/opt/alvearium' });
-  assert.deepEqual(Object.keys(merged.hooks).sort(), Object.keys(CODEX_EVENTS).sort());
+  assert.deepEqual(Object.keys(merged.hooks).sort(), [...Object.keys(CODEX_EVENTS), 'PreToolUse'].sort());
   for (const [ev, isAsync] of Object.entries(CODEX_EVENTS)) {
     const ours = merged.hooks[ev].at(-1).hooks[0];
     assert.equal(ours.type, 'command');
@@ -66,7 +66,7 @@ test('codex hooks.json: every Codex event we handle, ours replaced on a rerun, o
   const again = mergeCodexHooks(merged, { root: '/srv/alvearium' });
   assert.equal(again.hooks.Stop.length, 1, 'a rerun replaces, never duplicates');
   assert.match(again.hooks.Stop[0].hooks[0].command, /\/srv\/alvearium/);
-  assert.equal(again.hooks.PreToolUse.length, 2);
+  assert.equal(again.hooks.PreToolUse.length, 1);
 
   const removed = mergeCodexHooks(again, { remove: true });
   assert.deepEqual(removed.hooks, { PreToolUse: [foreign] });

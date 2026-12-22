@@ -15,7 +15,7 @@ import { hostname } from 'node:os';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { FEEDBACK_TYPES, MAX_BODY_CHARS, MAX_COMMENT_CHARS, MAX_MESSAGE_EXCERPT, MESSAGE_DIRECTIONS, PRIORITIES, STATUSES, VERSION, actorDisplayName, groupDigits, markdownToTerminal, normalizeActorId, repoFromRemote, textTooLong, truncate } from '../lib/core.mjs';
-import { CLOUD_SETUP_HINT, applyAgentFlag, dataDir, loadConfig, openBackend, sessionForCwd } from '../lib/runtime.mjs';
+import { CLOUD_SETUP_HINT, applyAgentFlag, dataDir, loadConfig, localRefusal, openBackend, sessionForCwd } from '../lib/runtime.mjs';
 import { isEntryPoint } from '../lib/core.mjs';
 
 export { VERSION };
@@ -195,12 +195,12 @@ const TOOLS = [
   {
     name: 'ticket_get',
     annotations: READS,
-    description: 'Show one ticket with its history and sub-tickets. Long comments are shortened in the history; pass full=true to get the whole body and every comment, complete. When you take up a ticket (a session opened on it, a ticket handed to you), read it with full=true first: the default view hides older comments. A long history comes in pages of about 60,000 characters: the answer says "NOT SHOWN" and gives the exact call (from=N) that reads the rest. Never rebuild a list from a cut answer: read the following pages.',
+    description: 'Show one ticket: its state, the start of its body, its sub-tickets and its last 5 comments, long ones shortened. Pass full=true to get the whole body, the whole history and every comment, complete. When you take up a ticket (a session opened on it, a ticket handed to you), read it with full=true first: the default view hides older comments. A long history comes in pages of about 60,000 characters: the answer says "NOT SHOWN" and gives the exact call (from=N) that reads the rest. Never rebuild a list from a cut answer: read the following pages.',
     inputSchema: {
       type: 'object',
       properties: {
         key: { type: 'string' },
-        full: { type: 'boolean', description: 'Default false: the last 15 history entries, comments cut at ~260 characters. true: the whole body and the whole history, every comment in full, in pages when it is long.' },
+        full: { type: 'boolean', description: 'Default false: the last 5 comments, each cut at ~400 characters. true: the whole body and the whole history, every comment in full, in pages when it is long.' },
         from: { type: 'integer', minimum: 1, description: 'Page of the history, whole comments: the number of the first entry to show (1 = the oldest). Entries are numbered in the answer. The body only comes with the first page.' },
         limit: { type: 'integer', minimum: 1, description: 'With from (or full): at most this many entries in the page.' },
       },
@@ -291,7 +291,31 @@ export function messageLine(m) {
 /** One answer never goes past this many characters of history: a longer one is paged, never cut by the client in silence. */
 export const PAGE_CHARS = 60000;
 
-export function describe(t, { full = false, from, limit, pageChars = PAGE_CHARS } = {}) {
+/** One history entry as text: "#12 2026-10-22 13:05 Dana: comment: …", with the files it carries. */
+function entryText(t, e, i, max) {
+  const actor = aName(e.actor, (t.actors || {})[e.actor]?.name);
+  const target = e.target ? aName(e.target, (t.actors || {})[e.target]?.name) : '';
+  const ts = new Date(e.at).toISOString().slice(0, 16).replace('T', ' ');
+  const body = e.text ? markdownToTerminal(e.text, { ansi: true, max }) : '';
+  const what =
+    e.type === 'comment'
+      ? `comment:\n${body}`
+      : e.type === 'external_message' && e.message
+        ? `${messageLine(e.message)}${body ? '\n' + body : ''}`
+        : e.from_status || e.to_status
+          ? `${e.type} ${e.from_status ?? ''}→${e.to_status ?? ''}${body ? '\n' + body : ''}`
+          : `${e.type}${body ? '\n' + body : ''}`;
+  const entry = [`  #${i + 1} ${ts} ${actor}${target ? ' → ' + target : ''}: ${what}`];
+  for (const a of Array.isArray(e.attachments) ? e.attachments : []) entry.push(`    attached: ${attachedLine(a)}`);
+  return entry.join('\n');
+}
+
+/** The default view of ticket_get: the last comments, not every event. SESSION_BOARD_TICKET_GET=long brings back the one before 0.9.40. */
+const SHORT = { body: 1200, comment: 400, comments: 5 };
+const LONG = { body: 1800, comment: 260, comments: 0 };
+
+export function describe(t, { full = false, from, limit, pageChars = PAGE_CHARS, long = process.env.SESSION_BOARD_TICKET_GET === 'long' } = {}) {
+  const view = long ? LONG : SHORT;
   const paged = full || from !== undefined || limit !== undefined;
   const first = Math.max(1, Number.isInteger(from) ? from : 1);
   const out = [line(t)];
@@ -300,16 +324,29 @@ export function describe(t, { full = false, from, limit, pageChars = PAGE_CHARS 
   if (t.blocking?.length) out.push(`blocks: ${t.blocking.map((b) => `${b.key} [${b.status}]`).join(', ')}`);
 
   if (t.body && first === 1) {
-    const cutBody = !paged && t.body.length > 1800;
-    out.push('', markdownToTerminal(t.body, { ansi: true, max: paged ? MAX_BODY_CHARS : 1800 }));
-    if (cutBody) out.push(`[body cut at 1800 of ${t.body.length} characters: ticket_get key=${t.key} full=true reads it whole]`);
+    const cutBody = !paged && t.body.length > view.body;
+    out.push('', markdownToTerminal(t.body, { ansi: true, max: paged ? MAX_BODY_CHARS : view.body }));
+    if (cutBody) out.push(`[body cut at ${view.body} of ${t.body.length} characters: ticket_get key=${t.key} full=true reads it whole]`);
   } else if (t.body) {
     out.push('', `[body NOT SHOWN on this page (from=${first}): it comes with the first page, ticket_get key=${t.key} full=true]`);
   }
 
   for (const l of t.links || []) out.push(`link: ${l.url}`);
   if (t.children?.length) out.push('', 'sub-tickets:', ...t.children.map((c) => '  ' + line(c)));
-  if (t.events?.length) {
+  if (t.events?.length && !paged && !long) {
+    // Said in words: a comment, or an event that carries a text (a status moved with a note, an outside message).
+    const said = t.events.map((e, i) => ({ e, i })).filter(({ e }) => e.text || e.message || e.attachments?.length);
+    const last = said.slice(-view.comments);
+    const hidden = t.events.length - last.length;
+    if (last.length) out.push('', said.length > last.length ? `last ${last.length} of ${said.length} comments:` : 'comments:');
+    let cut = 0;
+    for (const { e, i } of last) {
+      out.push(entryText(t, e, i, view.comment));
+      if (e.text && e.text.length > view.comment) cut++;
+    }
+    if (cut) out.push(`  [${cut} comment(s) above cut at ~${view.comment} characters: ticket_get key=${t.key} full=true gives them whole]`);
+    if (hidden) out.push(`  [${hidden} other history entries NOT SHOWN: ticket_get key=${t.key} full=true reads the whole history]`);
+  } else if (t.events?.length) {
     const total = t.events.length;
     const start = paged ? Math.min(first, total + 1) : Math.max(1, total - 14);
     const room = pageChars - out.join('\n').length;
@@ -321,27 +358,13 @@ export function describe(t, { full = false, from, limit, pageChars = PAGE_CHARS 
     for (let i = start - 1; i < total; i++) {
       if (paged && shown >= (Number.isInteger(limit) ? limit : Infinity)) break;
       const e = t.events[i];
-      const actor = aName(e.actor, (t.actors || {})[e.actor]?.name);
-      const target = e.target ? aName(e.target, (t.actors || {})[e.target]?.name) : '';
-      const ts = new Date(e.at).toISOString().slice(0, 16).replace('T', ' ');
-      const body = e.text ? markdownToTerminal(e.text, { ansi: true, max: paged ? MAX_COMMENT_CHARS : 260 }) : '';
-      const what =
-        e.type === 'comment'
-          ? `comment:\n${body}`
-          : e.type === 'external_message' && e.message
-            ? `${messageLine(e.message)}${body ? '\n' + body : ''}`
-          : e.from_status || e.to_status
-            ? `${e.type} ${e.from_status ?? ''}→${e.to_status ?? ''}${body ? '\n' + body : ''}`
-            : `${e.type}${body ? '\n' + body : ''}`;
-      const entry = [`  #${i + 1} ${ts} ${actor}${target ? ' → ' + target : ''}: ${what}`];
-      for (const a of Array.isArray(e.attachments) ? e.attachments : []) entry.push(`    attached: ${attachedLine(a)}`);
-      const text = entry.join('\n');
+      const text = entryText(t, e, i, paged ? MAX_COMMENT_CHARS : view.comment);
       // One entry always comes (a page never stays empty); past the budget the page stops BEFORE the next one.
       if (paged && shown > 0 && used + text.length > room) break;
       out.push(text);
       used += text.length + 1;
       shown++;
-      if (!paged && e.text && e.text.length > 260) cutComments++;
+      if (!paged && e.text && e.text.length > view.comment) cutComments++;
     }
     const last = start - 1 + shown;
     if (last < total) {
@@ -349,7 +372,7 @@ export function describe(t, { full = false, from, limit, pageChars = PAGE_CHARS 
     } else if (paged && start > total) {
       out.push(`  [from=${first} is past the end: this ticket has ${total} entries]`);
     }
-    if (cutComments) out.push(`  [${cutComments} comment(s) above cut at ~260 characters: ticket_get key=${t.key} full=true gives them whole]`);
+    if (cutComments) out.push(`  [${cutComments} comment(s) above cut at ~${view.comment} characters: ticket_get key=${t.key} full=true gives them whole]`);
   }
   return out.join('\n');
 }
@@ -640,6 +663,9 @@ export async function handleMessage(msg, deps) {
         const name = params?.name;
         if (offered === 'off' || !TOOLS.some((t) => t.name === name)) return fail(-32602, `unknown tool ${name}`);
         if (offered === 'unconfigured') return reply({ content: [{ type: 'text', text: `Error: ${CLOUD_SETUP_HINT}` }], isError: true });
+        // No token here: a ticket written to this machine's own board would reach nobody (0.9.40).
+        const refused = TOOLS.find((t) => t.name === name).annotations === WRITES ? deps.localRefusal?.() : '';
+        if (refused) return reply({ content: [{ type: 'text', text: `Error: ${name}: ${refused}` }], isError: true });
         try {
           const backend = await deps.backend();
           const out = await callTool(name, params?.arguments || {}, { backend, context: deps.context() });
@@ -665,6 +691,7 @@ async function main() {
   let backend;
   let ctx;
   const deps = {
+    localRefusal: () => localRefusal(process.env, { codex }),
     mode: mode({ cloudOnly: process.argv.includes('--cloud-only') }),
     backend: async () => (backend ??= await openBackend({ actor: 'agent' })),
     context: () => {

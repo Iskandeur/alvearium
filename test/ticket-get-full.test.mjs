@@ -77,7 +77,13 @@ test('a page read with from alone gives whole comments, and a bodiless page says
 test('the default view announces what it hides', () => {
   const t = many(20, 400);
   t.body = 'b'.repeat(3000);
-  const out = describe(t);
+  const short = describe(t);
+  assert.match(short, /last 5 of 20 comments:/);
+  assert.match(short, /15 other history entries NOT SHOWN: ticket_get key=ALV-1 full=true/);
+  assert.match(short, /body cut at 1200 of 3000 characters/);
+  assert.ok(short.includes('#20 ') && short.includes('#16 ') && !short.includes('#15 '), 'the last five, with their number in the history');
+  // SESSION_BOARD_TICKET_GET=long: the view before 0.9.40.
+  const out = describe(t, { long: true });
   assert.match(out, /5 earlier entries NOT SHOWN/);
   assert.match(out, /body cut at 1800 of 3000 characters/);
   assert.match(out, /15 comment\(s\) above cut at ~260 characters/);

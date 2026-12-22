@@ -47,8 +47,6 @@ const OPTIONAL_FILES = new Set(['scripts/doctor.mjs', 'lib/attachment.mjs', 'lib
 export const EVENTS = {
   SessionStart: false,
   UserPromptSubmit: true,
-  PreToolUse: true,
-  PostToolUse: true,
   PermissionRequest: true,
   Notification: true,
   Elicitation: true,
@@ -79,7 +77,7 @@ export function mergeRepoHooks(settings, { remove = false } = {}) {
         timeout: ev === 'SessionEnd' ? 2 : 5,
       };
       if (isAsync) hook.async = true;
-      const matcher = ['PreToolUse', 'PostToolUse', 'PermissionRequest'].includes(ev) ? '*' : '';
+      const matcher = ev === 'PermissionRequest' ? '*' : '';
       hooks[ev] = [...(hooks[ev] || []), { matcher, hooks: [hook] }];
     }
   }

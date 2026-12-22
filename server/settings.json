@@ -3,6 +3,8 @@
   "version": 1,
   "settings": [
     { "name": "BOARD_KEY_PREFIX", "since": "0.5.3", "level": "optional", "effect": "Ticket keys use the default prefix ALV (a board from before 0.5.3 keeps SB)." },
+    { "name": "BOARD_MCP_HTTP", "since": "0.9.40", "level": "optional", "effect": "The ticket tools are open over HTTP on POST /api/mcp (Bearer token). Set 0 to close that entry." },
+    { "name": "SESSION_BOARD_TICKET_GET", "since": "0.9.40", "level": "optional", "effect": "ticket_get shows the last 5 comments by default. Set long for the last 15 history entries, as before 0.9.40." },
     { "name": "BOARD_JOB_ACTORS", "since": "0.5.0", "level": "optional", "effect": "No actor is treated as a background job." },
     { "name": "BOARD_DEFAULT_ROUTER", "since": "0.5.15", "level": "expected", "effect": "A comment of the owner with no @mention leaves the ticket in its lane: nothing is handed over." },
     { "name": "BOARD_ATTACHMENT_MAX_MB", "since": "0.5.18", "level": "optional", "effect": "Attached files are capped at 25 MB each. Set a number of MB (1 to 200); a proxy in front must accept bodies that large." },

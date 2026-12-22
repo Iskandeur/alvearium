@@ -2,6 +2,16 @@
   "about": "What each version changes for the people who use the board, newest first. The page shows the current version's items once per browser (\"What's new\") and the whole list behind \"See all\". Write for users, 3 to 5 short items per version, no internal names.",
   "releases": [
     {
+      "version": "0.9.40",
+      "date": "2026-12-22",
+      "items": [
+        "Agents can use the ticket tools straight from the board server, over HTTP: one address and one token, no extra program per session.",
+        "Reading a ticket gives an agent its summary and the last 5 comments; the whole history comes on demand.",
+        "Sessions are lighter: nothing runs at each tool call any more. A question you answer in the middle of a turn leaves the board when that turn ends.",
+        "An agent without a board token now says so and saves nothing, instead of filing tickets on a local board nobody reads."
+      ]
+    },
+    {
       "version": "0.9.39",
       "date": "2026-12-22",
       "items": [
